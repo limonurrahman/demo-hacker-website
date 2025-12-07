@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Hacker Simulator X</title>
+  <style>
+    body {
+      margin: 0;
+      padding: 20px;
+      background: black;
+      color: #00ff00;
+      font-family: "Courier New", monospace;
+      overflow: hidden;
+    }
+
+    #screen {
+      white-space: pre-wrap;
+      line-height: 1.4;
+      font-size: 16px;
+    }
+
+    .cursor {
+      display: inline-block;
+      width: 10px;
+      background: #00ff00;
+      animation: blink 1s infinite;
+    }
+
+    @keyframes blink { 50% { opacity: 0; } }
+
+    /* Scanlines */
+    body::after {
+      content: "";
+      position: fixed;
+      inset: 0;
+      background: repeating-linear-gradient(
+        to bottom,
+        rgba(0,255,0,0.03) 0px,
+        rgba(0,255,0,0.03) 1px,
+        transparent 2px,
+        transparent 4px
+      );
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    /* Loading bar */
+    #loading-container {
+      position: fixed;
+      bottom: 20px;
+      left: 20px;
+      border: 1px solid #00ff00;
+      width: 300px;
+      height: 20px;
+      display: none;
+    }
+    #loading-bar {
+      height: 100%;
+      width: 0%;
+      background: #00ff00;
+    }
+    #loading-text {
+      position: fixed;
+      bottom: 50px;
+      left: 20px;
+      display: none;
+      font-size: 14px;
+    }
+
+    /* Alert box */
+    #alert {
+      position: fixed;
+      top: 20px;
+      right: 20px;
+      border: 1px solid #00ff00;
+      padding: 10px;
+      display: none;
+      animation: flicker 0.15s infinite;
+    }
+    @keyframes flicker { 50% { opacity: 0.5; } }
+
+    /* Password cracking */
+    #password-box {
+      position: fixed;
+      bottom: 90px;
+      left: 20px;
+      border: 1px solid #00ff00;
+      padding: 10px;
+      display: none;
+    }
+
+    /* Glitch effect */
+    .glitch {
+      animation: glitch 0.2s infinite;
+    }
+    @keyframes glitch {
+      0% { transform: translate(0); }
+      20% { transform: translate(-2px, 2px); }
+      40% { transform: translate(2px, -2px); }
+      60% { transform: translate(-1px, 1px); }
+      80% { transform: translate(1px, -1px); }
+      100% { transform: translate(0); }
+    }
+
+    /* System takeover screen */
+    #takeover {
+      position: fixed;
+      inset: 0;
+      background: black;
+      color: #00ff00;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      font-size: 40px;
+      z-index: 999;
+      flex-direction: column;
+      animation: flicker 0.1s infinite;
+    }
+  </style>
+</head>
+<body>
+
+<div id="screen"></div><span class="cursor"></span>
+
+<div id="loading-text">Uploading payload... <span id="percent">0%</span></div>
+<div id="loading-container"><div id="loading-bar"></div></div>
+
+<div id="password-box">Cracking password: <span id="password-text"></span></div>
+
+<div id="alert"></div>
+
+<div id="takeover">
+  <div>SYSTEM TAKEOVER COMPLETE</div>
+  <div style="font-size: 18px; margin-top: 20px;">Root access granted</div>
+</div>
+
+<!-- Sounds -->
+<audio id="typeSound" src="https://assets.mixkit.co/sfx/preview/mixkit-fast-typing-on-keyboard-2546.mp3"></audio>
+<audio id="alertSound" src="https://assets.mixkit.co/sfx/preview/mixkit-tech-break-fail-2947.mp3"></audio>
+<audio id="successSound" src="https://assets.mixkit.co/sfx/preview/mixkit-arcade-bonus-alert-767.mp3"></audio>
+
+<script>
+  const screen = document.getElementById("screen");
+  const loadingBar = document.getElementById("loading-bar");
+  const loadingContainer = document.getElementById("loading-container");
+  const loadingText = document.getElementById("loading-text");
+  const percentText = document.getElementById("percent");
+  const alertBox = document.getElementById("alert");
+  const passwordBox = document.getElementById("password-box");
+  const passwordText = document.getElementById("password-text");
+  const takeoverScreen = document.getElementById("takeover");
+
+  const typeSound = document.getElementById("typeSound");
+  const alertSound = document.getElementById("alertSound");
+  const successSound = document.getElementById("successSound");
+
+  const hackerWords = [
+    "0xFF23", "ACCESS_REQUEST", "root@darknet", "decrypting",
+    "hash_dump", "firewall_bypass", "injecting", "payload_sent",
+    "proxy_chain", "sudo", "$ ./exploit", "0101010101",
+    "[OVERRIDE]", "port_scan", "ddos", "matrix_stream",
+    "bruteforce", "kernel_panic"
+  ];
+
+  const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#$%^&*()";
+
+  let hacking = false;
+  let progress = 0;
+
+  function randomCode() {
+    let text = "";
+    const len = Math.floor(Math.random() * 6) + 4;
+    for (let i = 0; i < len; i++) {
+      text += hackerWords[Math.floor(Math.random() * hackerWords.length)] + " ";
+    }
+    return text;
+  }
+
+  function randomPassword(length = 12) {
+    let pwd = "";
+    for (let i = 0; i < length; i++) {
+      pwd += chars[Math.floor(Math.random() * chars.length)];
+    }
+    return pwd;
+  }
+
+  document.addEventListener("keydown", () => {
+    // Play typing sound
+    typeSound.currentTime = 0;
+    typeSound.play();
+
+    // Add hacker text
+    screen.textContent += randomCode();
+    window.scrollTo(0, document.body.scrollHeight);
+
+    // Random events
+    if (!hacking && Math.random() > 0.85) startHack();
+    if (Math.random() > 0.9) startPasswordCrack();
+    if (Math.random() > 0.97) systemTakeover();
+  });
+
+  function startHack() {
+    hacking = true;
+    progress = 0;
+    loadingContainer.style.display = "block";
+    loadingText.style.display = "block";
+
+    const interval = setInterval(() => {
+      progress += Math.floor(Math.random() * 12) + 1;
+      if (progress > 100) progress = 100;
+
+      loadingBar.style.width = progress + "%";
+      percentText.textContent = progress + "%";
+
+      if (progress === 100) {
+        clearInterval(interval);
+        loadingContainer.style.display = "none";
+        loadingText.style.display = "none";
+
+        const granted = Math.random() > 0.4;
+        showAlert(granted ? "✅ ACCESS GRANTED" : "❌ ACCESS DENIED", granted);
+        hacking = false;
+      }
+    }, 180);
+  }
+
+  function showAlert(text, success) {
+    alertBox.textContent = text;
+    alertBox.style.display = "block";
+    alertBox.classList.add("glitch");
+
+    (success ? successSound : alertSound).play();
+
+    setTimeout(() => {
+      alertBox.style.display = "none";
+      alertBox.classList.remove("glitch");
+    }, 2000);
+  }
+
+  function startPasswordCrack() {
+    passwordBox.style.display = "block";
+
+    let count = 0;
+    const crackInterval = setInterval(() => {
+      passwordText.textContent = randomPassword();
+      count++;
+
+      if (count > 15) {
+        clearInterval(crackInterval);
+        passwordText.textContent = "PASSWORD FOUND ✅";
+        successSound.play();
+
+        setTimeout(() => {
+          passwordBox.style.display = "none";
+        }, 2000);
+      }
+    }, 100);
+  }
+
+  function systemTakeover() {
+    takeoverScreen.style.display = "flex";
+    successSound.play();
+
+    setTimeout(() => {
+      takeoverScreen.style.display = "none";
+    }, 4000);
+  }
+</script>
+
+</body>
+</html>
